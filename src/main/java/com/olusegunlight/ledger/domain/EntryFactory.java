@@ -38,7 +38,7 @@ public class EntryFactory {
                             Posting.credit(FEE_ACCOUNT, fee)));
 
             case Reversal(JournalEntry original) ->
-                    new JournalEntry(id, "Reversal of " + original.id(), original.postings().stream().map(Posting::reversed).toList());
+                    new JournalEntry("reversal-of-" + original.id(),  "Reversal of " + original.id(), original.postings().stream().map(Posting::reversed).toList());
         };
     }
 }

@@ -8,6 +8,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.transaction.annotation.Transactional;
+import com.olusegunlight.ledger.account.service.AccountService;
+import com.olusegunlight.ledger.domain.JournalEntry;
+import com.olusegunlight.ledger.transaction.service.TransactionService;
 
 import java.util.UUID;
 
@@ -20,6 +23,12 @@ class ErrorResponsesTest {
 
     @Autowired
     MockMvcTester mvc;
+
+    @Autowired
+    AccountService accountService;
+
+    @Autowired
+    TransactionService transactionService;
 
     @Test
     void unknownAccountIs404ProblemDetail() {
@@ -175,5 +184,22 @@ class ErrorResponsesTest {
                 .hasStatus(HttpStatus.BAD_REQUEST)
                 .bodyJson()
                 .extractingPath("$.errors.length()").isEqualTo(3);
+    }
+
+    @Test
+    void reversingTheSameEntryTwiceIs409() {
+        openWallet("rev-a");
+        openWallet("rev-b");
+        accountService.deposit("wallet:rev-a", "1000.00");
+        JournalEntry transfer = transactionService.transfer("wallet:rev-a", "wallet:rev-b", "100.00");
+        accountService.deposit("wallet:rev-b", "1000.00");
+
+        assertThat(mvc.post().uri("/api/v1/transactions/{id}/reversals", transfer.id()))
+                .hasStatus(HttpStatus.CREATED);
+
+        assertThat(mvc.post().uri("/api/v1/transactions/{id}/reversals", transfer.id()))
+                .hasStatus(HttpStatus.CONFLICT)
+                .bodyJson()
+                .extractingPath("$.code").isEqualTo("DUPLICATE_ENTRY");
     }
 }
