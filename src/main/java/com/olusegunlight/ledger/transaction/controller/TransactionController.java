@@ -13,6 +13,10 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.PathVariable;
 import jakarta.validation.Valid;
+import com.olusegunlight.ledger.idempotency.service.IdempotencyService;
+import com.olusegunlight.ledger.idempotency.service.IdempotentResult;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.RequestHeader;
 
 @RestController
 @RequestMapping("/api/v1/transactions")
@@ -20,17 +24,27 @@ import jakarta.validation.Valid;
 public class TransactionController {
 
     private final TransactionService transactionService;
+    private final IdempotencyService idempotency;
 
-    public TransactionController(TransactionService transactionService) {
+    public TransactionController(TransactionService transactionService, IdempotencyService idempotency) {
         this.transactionService = transactionService;
+        this.idempotency = idempotency;
     }
 
     @PostMapping("/transfers")
-    @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Transfer money between wallets (flat ₦25 fee)")
-    public EntryResponse transfer(@Valid @RequestBody TransferRequest request) {
-        return EntryResponse.from(
-                transactionService.transfer(request.fromAccountId(), request.toAccountId(), request.amount()));
+    public ResponseEntity<EntryResponse> transfer(
+            @RequestHeader("Idempotency-Key") String idempotencyKey,
+            @Valid @RequestBody TransferRequest request) {
+        String fingerprint = String.join("|", request.fromAccountId(), request.toAccountId(), request.amount());
+
+        IdempotentResult<EntryResponse> result = idempotency.execute(idempotencyKey, fingerprint, EntryResponse.class,
+                () -> EntryResponse.from(transactionService.transfer(
+                        request.fromAccountId(), request.toAccountId(), request.amount())));
+
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .header("Idempotent-Replayed", String.valueOf(result.replayed()))
+                .body(result.body());
     }
 
     @PostMapping("/{entryId}/reversals")

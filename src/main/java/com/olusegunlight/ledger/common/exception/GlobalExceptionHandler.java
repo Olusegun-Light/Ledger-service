@@ -19,6 +19,7 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.context.request.WebRequest;
+import com.olusegunlight.ledger.idempotency.service.IdempotencyKeyReusedException;
 
 import java.util.Comparator;
 import java.util.List;
@@ -81,6 +82,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(AccountNotActiveException.class)
     ProblemDetail handleAccountNotActive(AccountNotActiveException ex) {
         return problem(HttpStatus.UNPROCESSABLE_CONTENT, "Account not active", ex.getMessage(), "ACCOUNT_NOT_ACTIVE");
+    }
+
+    @ExceptionHandler(IdempotencyKeyReusedException.class)
+    ProblemDetail handleIdempotencyKeyReused(IdempotencyKeyReusedException ex) {
+        return problem(HttpStatus.UNPROCESSABLE_CONTENT, "Idempotency key reused", ex.getMessage(), "IDEMPOTENCY_KEY_REUSED");
     }
 
     @Override

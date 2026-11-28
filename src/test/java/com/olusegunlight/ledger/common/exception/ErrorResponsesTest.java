@@ -9,6 +9,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.UUID;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
@@ -33,6 +35,7 @@ class ErrorResponsesTest {
         openWallet("err-test");
 
         assertThat(mvc.post().uri("/api/v1/accounts")
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"handle": "err-test", "name": "Again"}
@@ -48,6 +51,7 @@ class ErrorResponsesTest {
         openWallet("err-target");
 
         assertThat(mvc.post().uri("/api/v1/transactions/transfers")
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"fromAccountId": "wallet:err-empty", "toAccountId": "wallet:err-target", "amount": "10.00"}
@@ -62,6 +66,7 @@ class ErrorResponsesTest {
         openWallet("err-amount");
 
         assertThat(mvc.post().uri("/api/v1/accounts/{id}/deposits", "wallet:err-amount")
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"amount": "10.005"}
@@ -81,6 +86,7 @@ class ErrorResponsesTest {
 
     private void openWallet(String handle) {
         assertThat(mvc.post().uri("/api/v1/accounts")
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"handle\": \"" + handle + "\", \"name\": \"Test\"}"))
                 .hasStatus(HttpStatus.CREATED);
@@ -92,6 +98,7 @@ class ErrorResponsesTest {
         openWallet("err-big-to");
 
         var response = assertThat(mvc.post().uri("/api/v1/transactions/transfers")
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"fromAccountId": "wallet:err-big-from", "toAccountId": "wallet:err-big-to", "amount": "1000000.01"}
@@ -147,6 +154,7 @@ class ErrorResponsesTest {
     @Test
     void transferToTheSameWalletIs400() {
         var response = assertThat(mvc.post().uri("/api/v1/transactions/transfers")
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"fromAccountId": "wallet:val-self", "toAccountId": "wallet:val-self", "amount": "100.00"}
@@ -161,6 +169,7 @@ class ErrorResponsesTest {
     @Test
     void transferWithMissingFieldsIs400() {
         assertThat(mvc.post().uri("/api/v1/transactions/transfers")
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{}"))
                 .hasStatus(HttpStatus.BAD_REQUEST)

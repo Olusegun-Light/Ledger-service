@@ -9,6 +9,9 @@ import com.olusegunlight.ledger.transaction.service.TransactionService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import com.olusegunlight.ledger.idempotency.service.IdempotencyService;
+import com.olusegunlight.ledger.idempotency.service.IdempotentResult;
+import com.olusegunlight.ledger.transaction.dto.EntryResponse;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,6 +31,9 @@ public class ConcurrentTransferTest {
 
     @Autowired
     TransactionService transactionService;
+
+    @Autowired
+    IdempotencyService idempotency;
 
     @Test
     void concurrentTransfersCannotOverdrawAWallet() throws Exception {
@@ -96,5 +102,38 @@ public class ConcurrentTransferTest {
 
         assertThat(accountService.balanceOf(a)).isEqualTo(Money.fromMajor("750.00", Currency.NGN));
         assertThat(accountService.balanceOf(b)).isEqualTo(Money.fromMajor("750.00", Currency.NGN));
+    }
+
+    @Test
+    void theSameKeyFiredFiveTimesAtOnceMovesMoneyOnce() throws Exception {
+        String run = UUID.randomUUID().toString().substring(0, 8);
+        String from = accountService.openWallet("dup-from-" + run, "Dup From").id();
+        String to = accountService.openWallet("dup-to-" + run, "Dup To").id();
+        accountService.deposit(from, "1000.00");
+        String key = "dup-" + run;
+
+        int attempts = 5;
+        CountDownLatch startGun = new CountDownLatch(1);
+        List<Future<IdempotentResult<EntryResponse>>> results = new ArrayList<>();
+
+        try (ExecutorService pool = Executors.newFixedThreadPool(attempts)) {
+            for (int i = 0; i < attempts; i++) {
+                results.add(pool.submit(() -> {
+                    startGun.await();
+                    return idempotency.execute(key, from + "|" + to + "|100.00", EntryResponse.class,
+                            () -> EntryResponse.from(transactionService.transfer(from, to, "100.00")));
+                }));
+            }
+            startGun.countDown();
+        }
+
+        List<IdempotentResult<EntryResponse>> responses = new ArrayList<>();
+        for (Future<IdempotentResult<EntryResponse>> result : results) {
+            responses.add(result.get());
+        }
+
+        assertThat(responses).filteredOn(IdempotentResult::replayed).hasSize(attempts - 1);
+        assertThat(responses).extracting(response -> response.body().id()).containsOnly(responses.get(0).body().id());
+        assertThat(accountService.balanceOf(from)).isEqualTo(Money.fromMajor("875.00", Currency.NGN));
     }
 }

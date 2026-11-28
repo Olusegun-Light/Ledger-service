@@ -1,0 +1,1 @@
+ALTER TABLE idempotency_keys RENAME COLUMN response TO response_body;
