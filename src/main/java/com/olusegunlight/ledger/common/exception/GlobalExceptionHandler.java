@@ -20,10 +20,13 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.context.request.WebRequest;
 import com.olusegunlight.ledger.idempotency.service.IdempotencyKeyReusedException;
+import com.olusegunlight.ledger.domain.AccountNotActiveException;
+import com.olusegunlight.ledger.common.web.RequestIdFilter;
 
 import java.util.Comparator;
 import java.util.List;
-import com.olusegunlight.ledger.domain.AccountNotActiveException;
+
+import org.slf4j.MDC;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
@@ -107,6 +110,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setTitle(title);
         problem.setProperty("code", code);
+        problem.setProperty("requestId", MDC.get(RequestIdFilter.MDC_KEY));
         return problem;
     }
 }

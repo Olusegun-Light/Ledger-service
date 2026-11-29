@@ -68,6 +68,15 @@ class RequestIdFilterTest {
         assertThat(output.getOut()).containsPattern("\\[trace-me-42\\].*Transfer posted");
     }
 
+    @Test
+    void errorResponsesCarryTheRequestId() {
+        assertThat(mvc.get().uri("/api/v1/accounts/{id}/balance", "wallet:nobody")
+                .header("X-Request-Id", "support-ticket-9"))
+                .hasStatus(HttpStatus.NOT_FOUND)
+                .bodyJson()
+                .extractingPath("$.requestId").isEqualTo("support-ticket-9");
+    }
+
     private void openWallet(String handle) {
         assertThat(mvc.post().uri("/api/v1/accounts")
                 .contentType(MediaType.APPLICATION_JSON)
