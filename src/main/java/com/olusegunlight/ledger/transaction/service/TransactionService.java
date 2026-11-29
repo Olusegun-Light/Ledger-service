@@ -10,8 +10,13 @@ import com.olusegunlight.ledger.domain.LedgerCommand.Transfer;
 import org.springframework.stereotype.Service;
 import com.olusegunlight.ledger.domain.LedgerCommand.Reversal;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 @Service
 public class TransactionService {
+
+    private static final Logger log = LoggerFactory.getLogger(TransactionService.class);
 
     private final Ledger ledger;
     private final EntryFactory entryFactory;
@@ -32,6 +37,7 @@ public class TransactionService {
         }
         JournalEntry entry = entryFactory.toEntry(new Transfer(fromAccountId, toAccountId, money, properties.transferFeeAmount()));
         ledger.post(entry);
+        log.info("Transfer posted: entry={} from{} to={} amount={}", entry.id(), fromAccountId, toAccountId, money);
         return entry;
     }
 
