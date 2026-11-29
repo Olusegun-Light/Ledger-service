@@ -37,7 +37,7 @@ public class TransactionService {
         }
         JournalEntry entry = entryFactory.toEntry(new Transfer(fromAccountId, toAccountId, money, properties.transferFeeAmount()));
         ledger.post(entry);
-        log.info("Transfer posted: entry={} from{} to={} amount={}", entry.id(), fromAccountId, toAccountId, money);
+        log.info("Transfer posted: entry={} from={} to={} amount={}", entry.id(), fromAccountId, toAccountId, money);
         return entry;
     }
 
