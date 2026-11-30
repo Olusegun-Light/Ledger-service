@@ -1,6 +1,9 @@
 spring:
   application:
     name: ledger-service
+  threads:
+    virtual:
+      enabled: true
   profiles:
     default: dev
   jpa:
