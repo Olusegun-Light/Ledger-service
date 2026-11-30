@@ -11,12 +11,15 @@ import org.springframework.transaction.annotation.Transactional;
 import com.olusegunlight.ledger.account.service.AccountService;
 import com.olusegunlight.ledger.domain.JournalEntry;
 import com.olusegunlight.ledger.transaction.service.TransactionService;
+import com.olusegunlight.ledger.TestcontainersConfiguration;
+import org.springframework.context.annotation.Import;
 
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
+@Import(TestcontainersConfiguration.class)
 @AutoConfigureMockMvc
 @Transactional
 class ErrorResponsesTest {

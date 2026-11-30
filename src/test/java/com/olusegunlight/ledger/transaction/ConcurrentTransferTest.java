@@ -1,5 +1,6 @@
 package com.olusegunlight.ledger.transaction;
 
+import com.olusegunlight.ledger.TestcontainersConfiguration;
 import com.olusegunlight.ledger.account.repository.AccountRepository;
 import com.olusegunlight.ledger.account.service.AccountService;
 import com.olusegunlight.ledger.common.Currency;
@@ -12,6 +13,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import com.olusegunlight.ledger.idempotency.service.IdempotencyService;
 import com.olusegunlight.ledger.idempotency.service.IdempotentResult;
 import com.olusegunlight.ledger.transaction.dto.EntryResponse;
+import org.springframework.context.annotation.Import;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,6 +26,7 @@ import java.util.concurrent.Future;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
+@Import(TestcontainersConfiguration.class)
 public class ConcurrentTransferTest {
 
     @Autowired

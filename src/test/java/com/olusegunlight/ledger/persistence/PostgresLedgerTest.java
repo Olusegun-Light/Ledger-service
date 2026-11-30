@@ -1,5 +1,6 @@
 package com.olusegunlight.ledger.persistence;
 
+import com.olusegunlight.ledger.TestcontainersConfiguration;
 import com.olusegunlight.ledger.common.Currency;
 import com.olusegunlight.ledger.common.Money;
 import com.olusegunlight.ledger.domain.*;
@@ -19,7 +20,7 @@ import com.olusegunlight.ledger.common.CurrencyMismatchException;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import(PostgresLedger.class)
+@Import({PostgresLedger.class, TestcontainersConfiguration.class})
 class PostgresLedgerTest {
 
     @Autowired
