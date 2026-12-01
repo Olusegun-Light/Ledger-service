@@ -64,8 +64,8 @@ public class AccountController {
 
     @GetMapping("/{accountId}/balance")
     @Operation(summary = "Get an account's balance, now or as of a past moment")
-    public BalanceResponse balance(@PathVariable String accountId, @Parameter(description = "ISO-8601 instant in UTC; omit for the current balance\", example = \"2026-11-30T12:00:00Z") @RequestParam(required = false) Instant asOf) {
-        Money balance = (asOf == null) ? accountService.balanceOf(accountId): accountService.balanceAsOf(accountId, asOf);
+    public BalanceResponse balance(@PathVariable String accountId, @Parameter(description = "ISO-8601 instant in UTC; omit for the current balance", example = "2026-11-30T12:00:00Z") @RequestParam(required = false) Instant asOf) {
+        Money balance = (asOf == null) ? accountService.balanceOf(accountId) : accountService.balanceAsOf(accountId, asOf);
 
         return BalanceResponse.of(accountId, balance);
     }
