@@ -12,10 +12,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import com.olusegunlight.ledger.common.Money;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+
+import java.time.Instant;
 
 @WebMvcTest(AccountController.class)
 class AccountControllerTest {
@@ -87,5 +90,24 @@ class AccountControllerTest {
                 .hasHeader("X-Request-Id", "req-123")
                 .bodyJson()
                 .extractingPath("$.requestId").isEqualTo("req-123");
+    }
+
+    @Test
+    void asOfAsksTheServiceForAHistoricalBalance() {
+        Instant noon = Instant.parse("2026-11-30T12:00:00Z");
+        when(accountService.balanceAsOf("wallet:a", noon)).thenReturn(Money.fromMajor("100.00", Currency.NGN));
+
+        assertThat(mvc.get().uri("/api/v1/accounts/{id}/balance?asOf={asOf}", "wallet:a", "2026-11-30T12:00:00Z"))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.amount").isEqualTo("100.00");
+    }
+
+    @Test
+    void aMalformedAsOfIs400() {
+        assertThat(mvc.get().uri("/api/v1/accounts/{id}/balance?asOf={asOf}", "wallet:a", "yesterday"))
+                .hasStatus(HttpStatus.BAD_REQUEST);
+
+        verifyNoInteractions(accountService);
     }
 }

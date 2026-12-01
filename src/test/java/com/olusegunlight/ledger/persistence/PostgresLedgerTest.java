@@ -18,6 +18,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.olusegunlight.ledger.account.repository.AccountRepository;
 import com.olusegunlight.ledger.common.CurrencyMismatchException;
 
+import java.time.Instant;
+
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({PostgresLedger.class, TestcontainersConfiguration.class})
@@ -98,5 +100,17 @@ class PostgresLedgerTest {
 
         assertThatThrownBy(() -> ledger.post(factory.toEntry(new Deposit("wallet:test-usd", naira(100_00)))))
                 .isInstanceOf(CurrencyMismatchException.class);
+    }
+
+    @Test
+    void balanceAsOfIgnoresEntriesPostedAfterThatMoment() {
+        Instant beforeAnything = Instant.now();
+        ledger.post(factory.toEntry(new Deposit("wallet:test-a", naira(100_00))));
+        Instant afterFirstDeposit = Instant.now();
+        ledger.post(factory.toEntry(new Deposit("wallet:test-a", naira(50_00))));
+
+        assertThat(ledger.balanceAsOf("wallet:test-a", beforeAnything)).isEqualTo(naira(0));
+        assertThat(ledger.balanceAsOf("wallet:test-a", afterFirstDeposit)).isEqualTo(naira(100_00));
+        assertThat(ledger.balanceOf("wallet:test-a")).isEqualTo(naira(150_00));
     }
 }

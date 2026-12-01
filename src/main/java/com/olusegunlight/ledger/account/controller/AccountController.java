@@ -15,7 +15,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import com.olusegunlight.ledger.common.Money;
+import io.swagger.v3.oas.annotations.Parameter;
+import org.springframework.web.bind.annotation.RequestParam;
 
+import java.time.Instant;
 import java.util.List;
 
 import com.olusegunlight.ledger.transaction.dto.EntryResponse;
@@ -59,9 +63,11 @@ public class AccountController {
 
 
     @GetMapping("/{accountId}/balance")
-    @Operation(summary = "Get an account's current balance")
-    public BalanceResponse balance(@PathVariable String accountId) {
-        return BalanceResponse.of(accountId, accountService.balanceOf(accountId));
+    @Operation(summary = "Get an account's balance, now or as of a past moment")
+    public BalanceResponse balance(@PathVariable String accountId, @Parameter(description = "ISO-8601 instant in UTC; omit for the current balance\", example = \"2026-11-30T12:00:00Z") @RequestParam(required = false) Instant asOf) {
+        Money balance = (asOf == null) ? accountService.balanceOf(accountId): accountService.balanceAsOf(accountId, asOf);
+
+        return BalanceResponse.of(accountId, balance);
     }
 
     @PostMapping("/{accountId}/deposits")

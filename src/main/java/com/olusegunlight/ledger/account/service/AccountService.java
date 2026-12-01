@@ -2,14 +2,11 @@ package com.olusegunlight.ledger.account.service;
 
 import com.olusegunlight.ledger.common.Money;
 import com.olusegunlight.ledger.config.LedgerProperties;
-import com.olusegunlight.ledger.domain.AccountType;
-import com.olusegunlight.ledger.domain.EntryFactory;
-import com.olusegunlight.ledger.domain.JournalEntry;
-import com.olusegunlight.ledger.domain.Ledger;
-import com.olusegunlight.ledger.domain.LedgerAccount;
+import com.olusegunlight.ledger.domain.*;
 import com.olusegunlight.ledger.domain.LedgerCommand.Deposit;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.util.List;
 
 @Service
@@ -18,11 +15,13 @@ public class AccountService {
     private final Ledger ledger;
     private final EntryFactory entryFactory;
     private final LedgerProperties properties;
+    private final BalanceHistory balanceHistory;
 
-    public AccountService(Ledger ledger, EntryFactory entryFactory, LedgerProperties properties) {
+    public AccountService(Ledger ledger, EntryFactory entryFactory, LedgerProperties properties, BalanceHistory balanceHistory) {
         this.ledger = ledger;
         this.entryFactory = entryFactory;
         this.properties = properties;
+        this.balanceHistory = balanceHistory;
     }
 
     public LedgerAccount openWallet(String handle, String name) {
@@ -52,5 +51,9 @@ public class AccountService {
     public List<JournalEntry> statement(String accountId) {
         ledger.getAccount(accountId);
         return ledger.entriesFor(accountId);
+    }
+
+    public Money balanceAsOf(String accountId, Instant asOf) {
+        return balanceHistory.balanceAsOf(accountId, asOf);
     }
 }

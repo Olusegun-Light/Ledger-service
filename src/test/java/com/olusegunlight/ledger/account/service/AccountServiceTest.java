@@ -3,10 +3,7 @@ package com.olusegunlight.ledger.account.service;
 import com.olusegunlight.ledger.common.Currency;
 import com.olusegunlight.ledger.common.Money;
 import com.olusegunlight.ledger.config.LedgerProperties;
-import com.olusegunlight.ledger.domain.EntryFactory;
-import com.olusegunlight.ledger.domain.JournalEntry;
-import com.olusegunlight.ledger.domain.Ledger;
-import com.olusegunlight.ledger.domain.Posting;
+import com.olusegunlight.ledger.domain.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,12 +21,15 @@ class AccountServiceTest {
     @Mock
     Ledger ledger;
 
+    @Mock
+    BalanceHistory balanceHistory;
+
     AccountService service;
 
     @BeforeEach
     void setUp() {
         LedgerProperties properties = new LedgerProperties(Currency.NGN, "25.00", "1000000.00");
-        service = new AccountService(ledger, new EntryFactory(), properties);
+        service = new AccountService(ledger, new EntryFactory(), properties, balanceHistory);
     }
 
     @Test
