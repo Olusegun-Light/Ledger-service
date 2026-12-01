@@ -1,7 +1,6 @@
 package com.olusegunlight.ledger.transaction;
 
 import com.olusegunlight.ledger.TestcontainersConfiguration;
-import com.olusegunlight.ledger.account.repository.AccountRepository;
 import com.olusegunlight.ledger.account.service.AccountService;
 import com.olusegunlight.ledger.common.Currency;
 import com.olusegunlight.ledger.common.Money;
@@ -14,6 +13,8 @@ import com.olusegunlight.ledger.idempotency.service.IdempotencyService;
 import com.olusegunlight.ledger.idempotency.service.IdempotentResult;
 import com.olusegunlight.ledger.transaction.dto.EntryResponse;
 import org.springframework.context.annotation.Import;
+import com.olusegunlight.ledger.domain.DuplicateEntryException;
+import com.olusegunlight.ledger.domain.JournalEntry;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -138,5 +139,45 @@ public class ConcurrentTransferTest {
         assertThat(responses).filteredOn(IdempotentResult::replayed).hasSize(attempts - 1);
         assertThat(responses).extracting(response -> response.body().id()).containsOnly(responses.get(0).body().id());
         assertThat(accountService.balanceOf(from)).isEqualTo(Money.fromMajor("875.00", Currency.NGN));
+    }
+
+    @Test
+    void reversingTheSameTransferFiveTimesAtOnceReversesItOnce() throws Exception {
+        String run = UUID.randomUUID().toString().substring(0, 8);
+        String from = accountService.openWallet("rev-from-" + run, "Rev From").id();
+        String to = accountService.openWallet("rev-to-" + run, "Rev To").id();
+        accountService.deposit(from, "1000.00");
+        accountService.deposit(to, "1000.00");
+        JournalEntry transfer = transactionService.transfer(from, to, "100.00");
+
+        int attempts = 5;
+        CountDownLatch startGun = new CountDownLatch(1);
+        List<Future<Boolean>> results = new ArrayList<>();
+
+        try (ExecutorService pool = Executors.newFixedThreadPool(attempts)) {
+            for (int i = 0; i < attempts; i++) {
+                results.add(pool.submit(() -> {
+                    startGun.await();
+                    try {
+                        transactionService.reverse(transfer.id());
+                        return true;
+                    } catch (DuplicateEntryException e) {
+                        return false;
+                    }
+                }));
+            }
+            startGun.countDown();
+        }
+
+        int succeeded = 0;
+        for (Future<Boolean> result : results) {
+            if (result.get()) {
+                succeeded++;
+            }
+        }
+
+        assertThat(succeeded).isEqualTo(1);
+        assertThat(accountService.balanceOf(from)).isEqualTo(Money.fromMajor("1000.00", Currency.NGN));
+        assertThat(accountService.balanceOf(to)).isEqualTo(Money.fromMajor("1000.00", Currency.NGN));
     }
 }

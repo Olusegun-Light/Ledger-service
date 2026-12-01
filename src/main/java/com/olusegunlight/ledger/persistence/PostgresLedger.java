@@ -8,15 +8,20 @@ import com.olusegunlight.ledger.domain.*;
 import com.olusegunlight.ledger.transaction.entity.JournalEntryEntity;
 import com.olusegunlight.ledger.transaction.repository.JournalEntryRepository;
 import com.olusegunlight.ledger.transaction.repository.PostingRepository;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
+import java.time.Instant;
 
 @Component
 @Transactional(readOnly = true)
-public class PostgresLedger implements Ledger {
+public class PostgresLedger implements Ledger, BalanceHistory {
+
+    private static final String ENTRY_PRIMARY_KEY = "journal_entries_pkey";
 
     private final AccountRepository accounts;
     private final JournalEntryRepository journalEntries;
@@ -77,13 +82,30 @@ public class PostgresLedger implements Ledger {
             }
         }
 
-        journalEntries.save(JournalEntryEntity.from(entry));
+        try {
+            journalEntries.saveAndFlush(JournalEntryEntity.from(entry));
+        } catch (DataIntegrityViolationException e) {
+            if (e.getCause() instanceof ConstraintViolationException violation
+                    && ENTRY_PRIMARY_KEY.equals(violation.getConstraintName())) {
+                throw new DuplicateEntryException(entry.id());
+            }
+            throw e;
+        }
     }
 
     @Override
     public Money balanceOf(String accountId) {
         LedgerAccount account = getAccount(accountId);
         return account.type().balanceFrom(stored(account, Direction.DEBIT), stored(account, Direction.CREDIT));
+    }
+
+    @Override
+    public Money balanceAsOf(String accountId, Instant asOf) {
+        LedgerAccount account = getAccount(accountId);
+        Money debits = Money.of(postings.sumAmountsAsOf(accountId, Direction.DEBIT, asOf), account.currency());
+        Money credits = Money.of(postings.sumAmountsAsOf(accountId, Direction.CREDIT, asOf), account.currency());
+
+        return account.type().balanceFrom(debits, credits);
     }
 
     @Override
