@@ -14,6 +14,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import com.olusegunlight.ledger.domain.EntryNotReversibleException;
 
 import java.util.Optional;
 
@@ -65,6 +66,20 @@ class TransactionServiceTest {
 
         assertThatThrownBy(() -> service.reverse("no-such-entry"))
                 .isInstanceOf(EntryNotFoundException.class);
+
+        verify(ledger, never()).post(any());
+    }
+
+    @Test
+    void aReversalCannotItselfBeReversed() {
+        JournalEntry reversal = JournalEntry.builder("reversal-of-entry-1", "Reversal of entry-1")
+                .debit("wallet:b", naira("100.00"))
+                .credit("wallet:a", naira("100.00"))
+                .build();
+        when(ledger.findEntry("reversal-of-entry-1")).thenReturn(Optional.of(reversal));
+
+        assertThatThrownBy(() -> service.reverse("reversal-of-entry-1"))
+                .isInstanceOf(EntryNotReversibleException.class);
 
         verify(ledger, never()).post(any());
     }

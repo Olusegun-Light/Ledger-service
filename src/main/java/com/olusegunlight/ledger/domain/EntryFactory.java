@@ -13,6 +13,7 @@ public class EntryFactory {
 
     public static final String SETTLEMENT_ACCOUNT = "asset:bank-settlement";
     public static final String FEE_ACCOUNT = "income:fees";
+    public static final String REVERSAL_PREFIX = "reversal-of-";
 
     public JournalEntry toEntry(LedgerCommand command) {
         String id = UUID.randomUUID().toString();
@@ -38,7 +39,7 @@ public class EntryFactory {
                             Posting.credit(FEE_ACCOUNT, fee)));
 
             case Reversal(JournalEntry original) ->
-                    new JournalEntry("reversal-of-" + original.id(), "Reversal of " + original.id(),
+                    new JournalEntry(REVERSAL_PREFIX + original.id(), "Reversal of " + original.id(),
                             original.postings().stream().map(Posting::reversed).toList());
         };
     }

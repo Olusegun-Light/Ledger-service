@@ -9,6 +9,7 @@ import com.olusegunlight.ledger.domain.JournalEntry;
 import com.olusegunlight.ledger.domain.LedgerCommand.Transfer;
 import org.springframework.stereotype.Service;
 import com.olusegunlight.ledger.domain.LedgerCommand.Reversal;
+import com.olusegunlight.ledger.domain.EntryNotReversibleException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,6 +44,9 @@ public class TransactionService {
 
     public JournalEntry reverse(String entryId) {
         JournalEntry original = ledger.findEntry(entryId).orElseThrow(() -> new EntryNotFoundException(entryId));
+        if (original.id().startsWith(EntryFactory.REVERSAL_PREFIX)) {
+            throw new EntryNotReversibleException(entryId);
+        }
         JournalEntry reversal = entryFactory.toEntry(new Reversal(original));
         ledger.post(reversal);
         return reversal;

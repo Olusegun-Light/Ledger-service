@@ -1,11 +1,7 @@
 package com.olusegunlight.ledger.common.exception;
 
 import com.olusegunlight.ledger.common.CurrencyMismatchException;
-import com.olusegunlight.ledger.domain.AccountAlreadyExistsException;
-import com.olusegunlight.ledger.domain.AccountNotFoundException;
-import com.olusegunlight.ledger.domain.DuplicateEntryException;
-import com.olusegunlight.ledger.domain.EntryNotFoundException;
-import com.olusegunlight.ledger.domain.InsufficientFundsException;
+import com.olusegunlight.ledger.domain.*;
 import com.olusegunlight.ledger.transaction.service.TransferLimitExceededException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,7 +16,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.context.request.WebRequest;
 import com.olusegunlight.ledger.idempotency.service.IdempotencyKeyReusedException;
-import com.olusegunlight.ledger.domain.AccountNotActiveException;
 import com.olusegunlight.ledger.common.web.RequestIdFilter;
 
 import java.util.Comparator;
@@ -41,6 +36,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(EntryNotFoundException.class)
     ProblemDetail handleEntryNotFound(EntryNotFoundException ex) {
         return problem(HttpStatus.NOT_FOUND, "Journal entry not found", ex.getMessage(), "ENTRY_NOT_FOUND");
+    }
+
+    @ExceptionHandler(EntryNotReversibleException.class)
+    ProblemDetail handleEntryNotReversible(EntryNotReversibleException ex) {
+        return problem(HttpStatus.UNPROCESSABLE_CONTENT, "Entry not reversible", ex.getMessage(), "ENTRY_NOT_REVERSIBLE");
     }
 
     @ExceptionHandler(AccountAlreadyExistsException.class)

@@ -205,4 +205,17 @@ class ErrorResponsesTest {
                 .bodyJson()
                 .extractingPath("$.code").isEqualTo("DUPLICATE_ENTRY");
     }
+
+    @Test
+    void reversingAReversalIs422() {
+        openWallet("err-rev");
+        accountService.deposit("wallet:err-rev", "100.00");
+        JournalEntry deposit = accountService.statement("wallet:err-rev").getFirst();
+        JournalEntry reversal = transactionService.reverse(deposit.id());
+
+        assertThat(mvc.post().uri("/api/v1/transactions/{id}/reversals", reversal.id()))
+                .hasStatus(HttpStatus.UNPROCESSABLE_CONTENT)
+                .bodyJson()
+                .extractingPath("$.code").isEqualTo("ENTRY_NOT_REVERSIBLE");
+    }
 }
