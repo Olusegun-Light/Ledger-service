@@ -15,6 +15,22 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+  app:
+    build: .
+    container_name: ledger-app
+    profiles: [ "app" ]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/ledger
+      SPRING_DATASOURCE_USERNAME: ledger
+      SPRING_DATASOURCE_PASSWORD: ledger
+      SPRINGDOC_API_DOCS_ENABLED: "true"
+      SPRINGDOC_SWAGGER_UI_ENABLED: "true"
+    ports:
+      - "127.0.0.1:8080:8080"
 
 volumes:
   ledger-pgdata:
