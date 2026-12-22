@@ -41,7 +41,7 @@ public class AccountController {
     private final AccountService accountService;
     private final IdempotencyService idempotency;
 
-    public AccountController(AccountService accountService,  IdempotencyService idempotency) {
+    public AccountController(AccountService accountService, IdempotencyService idempotency) {
         this.accountService = accountService;
         this.idempotency = idempotency;
     }
