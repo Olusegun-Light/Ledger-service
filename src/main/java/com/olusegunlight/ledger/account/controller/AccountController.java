@@ -5,34 +5,33 @@ import com.olusegunlight.ledger.account.dto.BalanceResponse;
 import com.olusegunlight.ledger.account.dto.DepositRequest;
 import com.olusegunlight.ledger.account.dto.OpenAccountRequest;
 import com.olusegunlight.ledger.account.service.AccountService;
+import com.olusegunlight.ledger.common.Money;
+import com.olusegunlight.ledger.idempotency.service.IdempotencyService;
+import com.olusegunlight.ledger.idempotency.service.IdempotentResult;
+import com.olusegunlight.ledger.transaction.dto.EntryResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseStatus;
-import org.springframework.web.bind.annotation.RestController;
-import com.olusegunlight.ledger.common.Money;
-import io.swagger.v3.oas.annotations.Parameter;
 import org.springframework.web.bind.annotation.RequestParam;
-
-import java.time.Instant;
-import java.util.List;
-
-import com.olusegunlight.ledger.transaction.dto.EntryResponse;
-
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import jakarta.validation.Valid;
-import org.springframework.http.ProblemDetail;
-import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
+import java.time.Instant;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/accounts")
@@ -40,9 +39,11 @@ import java.net.URI;
 public class AccountController {
 
     private final AccountService accountService;
+    private final IdempotencyService idempotency;
 
-    public AccountController(AccountService accountService) {
+    public AccountController(AccountService accountService,  IdempotencyService idempotency) {
         this.accountService = accountService;
+        this.idempotency = idempotency;
     }
 
     @PostMapping
@@ -71,10 +72,22 @@ public class AccountController {
     }
 
     @PostMapping("/{accountId}/deposits")
-    @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Deposit money into a wallet")
-    public BalanceResponse deposit(@PathVariable String accountId, @Valid @RequestBody DepositRequest request) {
-        return BalanceResponse.of(accountId, accountService.deposit(accountId, request.amount()));
+    @Operation(summary = "Deposit money into a wallet (send Idempotency-Key to make retries safe)")
+    public ResponseEntity<BalanceResponse> deposit(
+            @PathVariable String accountId,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody DepositRequest request) {
+        if (idempotencyKey == null) {
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(BalanceResponse.of(accountId, accountService.deposit(accountId, request.amount())));
+        }
+        String fingerprint = String.join("|", "deposit", accountId, request.amount());
+        IdempotentResult<BalanceResponse> result = idempotency.execute(idempotencyKey, fingerprint,
+                BalanceResponse.class,
+                () -> BalanceResponse.of(accountId, accountService.deposit(accountId, request.amount())));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .header("Idempotent-Replayed", String.valueOf(result.replayed()))
+                .body(result.body());
     }
 
     @GetMapping("/{accountId}")
