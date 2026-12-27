@@ -60,6 +60,28 @@ class IdempotentDepositTest {
                 .hasStatus(HttpStatus.CREATED);
     }
 
+    @Test
+    void theReferenceAppearsOnTheWalletStatement() {
+        openWallet("dep-show");
+        deposit("payment:pay_4", "wallet:dep-show", "700.00", "FLW-4");
+
+        assertThat(mvc.get().uri("/api/v1/accounts/{id}/statement", "wallet:dep-show"))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$[0].reference").isEqualTo("FLW-4");
+    }
+
+    @Test
+    void reusingADepositKeyWithADifferentReferenceIs422() {
+        openWallet("dep-ref");
+        deposit("payment:pay_3", "wallet:dep-ref", "5000.00", "FLW-3");
+
+        assertThat(deposit("payment:pay_3", "wallet:dep-ref", "5000.00", "FLW-OTHER"))
+                .hasStatus(HttpStatus.UNPROCESSABLE_CONTENT)
+                .bodyJson()
+                .extractingPath("$.code").isEqualTo("IDEMPOTENCY_KEY_REUSED");
+    }
+
     private MvcTestResult deposit(String key, String accountId, String amount) {
         return mvc.post().uri("/api/v1/accounts/{id}/deposits", accountId)
                 .header("Idempotency-Key", key)
@@ -67,6 +89,16 @@ class IdempotentDepositTest {
                 .content("""
                         {"amount": "%s"}
                         """.formatted(amount))
+                .exchange();
+    }
+
+    private MvcTestResult deposit(String key, String accountId, String amount, String reference) {
+        return mvc.post().uri("/api/v1/accounts/{id}/deposits", accountId)
+                .header("Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"amount": "%s", "reference": "%s"}
+                        """.formatted(amount, reference))
                 .exchange();
     }
 

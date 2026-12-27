@@ -35,7 +35,7 @@ class TransactionControllerTest {
 
     @Test
     void aReplayedTransferIs201WithTheReplayHeaderAndNeverPostsAgain() {
-        EntryResponse earlier = new EntryResponse("entry-1", "Transfer", "NGN", List.of());
+        EntryResponse earlier = new EntryResponse("entry-1", "Transfer", null, "NGN", List.of());
         when(idempotency.execute(eq("key-1"), anyString(), eq(EntryResponse.class), any()))
                 .thenReturn(new IdempotentResult<>(earlier, true));
 
