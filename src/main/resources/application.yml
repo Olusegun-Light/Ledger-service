@@ -10,8 +10,17 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      acks: all
 
 ledger:
+  outbox:
+    relay-enabled: true
+    poll-interval: 1s
+    batch-size: 100
+    send-timeout: 10s
   currency: NGN
   transfer-fee: "25.00"
   max-transfer-amount: "1000000.00"
