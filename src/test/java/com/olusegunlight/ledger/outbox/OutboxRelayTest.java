@@ -6,6 +6,9 @@ import com.olusegunlight.ledger.account.service.AccountService;
 import com.olusegunlight.ledger.outbox.event.LedgerEntryPosted;
 import com.olusegunlight.ledger.outbox.repository.OutboxMessageRepository;
 import com.olusegunlight.ledger.outbox.service.OutboxRelay;
+import org.apache.kafka.clients.admin.AdminClient;
+import org.apache.kafka.clients.admin.AdminClientConfig;
+import org.apache.kafka.clients.admin.TopicDescription;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -22,6 +25,7 @@ import org.springframework.kafka.test.utils.KafkaTestUtils;
 import org.testcontainers.kafka.KafkaContainer;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -78,6 +82,8 @@ class OutboxRelayTest {
         LedgerEntryPosted event = JsonMapper.builder().build().readValue(record.value(), LedgerEntryPosted.class);
         assertThat(record.key()).isEqualTo(event.entryId());
         assertThat(event.reference()).isEqualTo("FLW-RELAY-1");
+        assertThat(new String(record.headers().lastHeader(OutboxRelay.EVENT_TYPE_HEADER).value(),
+                StandardCharsets.UTF_8)).isEqualTo(LedgerEntryPosted.TYPE);
         assertThat(messages.findByEntryId(event.entryId()))
                 .singleElement()
                 .satisfies(message -> assertThat(message.getPublishedAt()).isNotNull());
@@ -94,5 +100,16 @@ class OutboxRelayTest {
         List<String> keys = new ArrayList<>();
         records.forEach(record -> keys.add(record.key()));
         assertThat(keys).hasSize(1);
+    }
+
+    @Test
+    void theTopicIsCreatedWithThreePartitions() throws Exception {
+        try (AdminClient admin = AdminClient.create(
+                Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, kafkaContainer.getBootstrapServers()))) {
+            TopicDescription topic = admin.describeTopics(List.of(LedgerEntryPosted.TYPE))
+                    .allTopicNames().get().get(LedgerEntryPosted.TYPE);
+
+            assertThat(topic.partitions()).hasSize(3);
+        }
     }
 }

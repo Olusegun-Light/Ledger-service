@@ -16,7 +16,7 @@ public class OutboxConfig {
     @Bean
     NewTopic ledgerEntryPostedTopic() {
         return TopicBuilder.name(LedgerEntryPosted.TYPE)
-                .partitions(1)
+                .partitions(3)
                 .replicas(1)
                 .build();
     }
