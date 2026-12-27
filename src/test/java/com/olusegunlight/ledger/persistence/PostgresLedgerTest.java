@@ -1,11 +1,21 @@
 package com.olusegunlight.ledger.persistence;
 
 import com.olusegunlight.ledger.TestcontainersConfiguration;
+import com.olusegunlight.ledger.account.repository.AccountRepository;
 import com.olusegunlight.ledger.common.Currency;
+import com.olusegunlight.ledger.common.CurrencyMismatchException;
 import com.olusegunlight.ledger.common.Money;
-import com.olusegunlight.ledger.domain.*;
+import com.olusegunlight.ledger.domain.AccountAlreadyExistsException;
+import com.olusegunlight.ledger.domain.AccountNotActiveException;
+import com.olusegunlight.ledger.domain.AccountType;
+import com.olusegunlight.ledger.domain.DuplicateEntryException;
+import com.olusegunlight.ledger.domain.EntryFactory;
+import com.olusegunlight.ledger.domain.InsufficientFundsException;
+import com.olusegunlight.ledger.domain.JournalEntry;
+import com.olusegunlight.ledger.domain.LedgerAccount;
 import com.olusegunlight.ledger.domain.LedgerCommand.Deposit;
 import com.olusegunlight.ledger.domain.LedgerCommand.Transfer;
+import com.olusegunlight.ledger.outbox.service.LedgerEventOutbox;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,16 +23,14 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.context.annotation.Import;
 
+import java.time.Instant;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import com.olusegunlight.ledger.account.repository.AccountRepository;
-import com.olusegunlight.ledger.common.CurrencyMismatchException;
-
-import java.time.Instant;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({PostgresLedger.class, TestcontainersConfiguration.class})
+@Import({PostgresLedger.class, LedgerEventOutbox.class, TestcontainersConfiguration.class})
 class PostgresLedgerTest {
 
     @Autowired

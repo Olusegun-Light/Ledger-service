@@ -4,7 +4,19 @@ import com.olusegunlight.ledger.account.entity.AccountEntity;
 import com.olusegunlight.ledger.account.repository.AccountRepository;
 import com.olusegunlight.ledger.common.CurrencyMismatchException;
 import com.olusegunlight.ledger.common.Money;
-import com.olusegunlight.ledger.domain.*;
+import com.olusegunlight.ledger.domain.AccountAlreadyExistsException;
+import com.olusegunlight.ledger.domain.AccountNotActiveException;
+import com.olusegunlight.ledger.domain.AccountStatus;
+import com.olusegunlight.ledger.domain.AccountType;
+import com.olusegunlight.ledger.domain.BalanceHistory;
+import com.olusegunlight.ledger.domain.Direction;
+import com.olusegunlight.ledger.domain.DuplicateEntryException;
+import com.olusegunlight.ledger.domain.InsufficientFundsException;
+import com.olusegunlight.ledger.domain.JournalEntry;
+import com.olusegunlight.ledger.domain.Ledger;
+import com.olusegunlight.ledger.domain.LedgerAccount;
+import com.olusegunlight.ledger.domain.Posting;
+import com.olusegunlight.ledger.outbox.service.LedgerEventOutbox;
 import com.olusegunlight.ledger.transaction.entity.JournalEntryEntity;
 import com.olusegunlight.ledger.transaction.repository.JournalEntryRepository;
 import com.olusegunlight.ledger.transaction.repository.PostingRepository;
@@ -13,9 +25,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.time.Instant;
 
 @Component
 @Transactional(readOnly = true)
@@ -26,11 +38,14 @@ public class PostgresLedger implements Ledger, BalanceHistory {
     private final AccountRepository accounts;
     private final JournalEntryRepository journalEntries;
     private final PostingRepository postings;
+    private final LedgerEventOutbox outbox;
 
-    public PostgresLedger(AccountRepository accounts, JournalEntryRepository journalEntries, PostingRepository postings) {
+    public PostgresLedger(AccountRepository accounts, JournalEntryRepository journalEntries,
+                          PostingRepository postings,  LedgerEventOutbox outbox) {
         this.accounts = accounts;
         this.journalEntries = journalEntries;
         this.postings = postings;
+        this.outbox = outbox;
     }
 
     @Override
@@ -82,8 +97,9 @@ public class PostgresLedger implements Ledger, BalanceHistory {
             }
         }
 
+        JournalEntryEntity saved;
         try {
-            journalEntries.saveAndFlush(JournalEntryEntity.from(entry));
+            saved = journalEntries.saveAndFlush(JournalEntryEntity.from(entry));
         } catch (DataIntegrityViolationException e) {
             if (e.getCause() instanceof ConstraintViolationException violation
                     && ENTRY_PRIMARY_KEY.equals(violation.getConstraintName())) {
@@ -91,6 +107,7 @@ public class PostgresLedger implements Ledger, BalanceHistory {
             }
             throw e;
         }
+        outbox.recordPosted(entry, saved.getCreatedAt());
     }
 
     @Override

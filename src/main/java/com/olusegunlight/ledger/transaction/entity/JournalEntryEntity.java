@@ -41,6 +41,9 @@ public class JournalEntryEntity implements Persistable<String> {
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Column(length = 100)
+    private String reference;
+
     @OneToMany(mappedBy = "journalEntry", cascade = CascadeType.PERSIST)
     @OrderBy("id")
     private List<PostingEntity> postings = new ArrayList<>();
@@ -51,15 +54,17 @@ public class JournalEntryEntity implements Persistable<String> {
     protected JournalEntryEntity() {
     }
 
-    private JournalEntryEntity(String id, String description, Currency currency) {
+    private JournalEntryEntity(String id, String description, Currency currency, String reference) {
         this.id = id;
         this.description = description;
         this.currency = currency;
+        this.reference = reference;
         this.createdAt = Instant.now();
     }
 
     public static JournalEntryEntity from(JournalEntry entry) {
-        JournalEntryEntity entity = new JournalEntryEntity(entry.id(), entry.description(), entry.currency());
+        JournalEntryEntity entity = new JournalEntryEntity(entry.id(), entry.description(),
+                entry.currency(), entry.reference());
         for (Posting posting : entry.postings()) {
             entity.addPosting(new PostingEntity(posting.accountId(), posting.direction(), posting.amount().minorUnits()));
         }
@@ -73,7 +78,7 @@ public class JournalEntryEntity implements Persistable<String> {
 
     public JournalEntry toDomain() {
         List<Posting> domainPostings = postings.stream().map(posting -> posting.toDomain(currency)).toList();
-        return new JournalEntry(id, description, domainPostings);
+        return new JournalEntry(id, description, domainPostings, reference);
     }
 
     @Override

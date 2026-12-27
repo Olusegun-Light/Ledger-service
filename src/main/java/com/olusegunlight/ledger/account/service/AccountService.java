@@ -43,8 +43,12 @@ public class AccountService {
     }
 
     public Money deposit(String walletId, String amount) {
+        return deposit(walletId, amount, null);
+    }
+
+    public Money deposit(String walletId, String amount, String reference) {
         Money money = Money.fromMajor(amount, properties.currency());
-        ledger.post(entryFactory.toEntry(new Deposit(walletId, money)));
+        ledger.post(entryFactory.toEntry(new Deposit(walletId, money, reference)));
         return ledger.balanceOf(walletId);
     }
 

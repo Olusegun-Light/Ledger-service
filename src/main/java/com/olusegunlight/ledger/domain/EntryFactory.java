@@ -19,9 +19,9 @@ public class EntryFactory {
         String id = UUID.randomUUID().toString();
 
         return switch (command) {
-            case Deposit(String walletId, Money amount) -> new JournalEntry(id, "Deposit", List.of(
+            case Deposit(String walletId, Money amount, String reference) -> new JournalEntry(id, "Deposit", List.of(
                     Posting.debit(SETTLEMENT_ACCOUNT, amount),
-                    Posting.credit(walletId, amount)));
+                    Posting.credit(walletId, amount)), reference);
 
             case Withdrawal(String walletId, Money amount) -> new JournalEntry(id, "Withdrawal", List.of(
                     Posting.debit(walletId, amount),

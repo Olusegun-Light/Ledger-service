@@ -10,9 +10,19 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.ArrayList;
 
-public record JournalEntry(String id, String description, List<Posting> postings) {
+public record JournalEntry(String id, String description, List<Posting> postings, String reference) {
+
+    public static final int MAX_REFERENCE_LENGTH = 100;
+
+    public JournalEntry(String id, String description, List<Posting> postings) {
+        this(id, description, postings, null);
+    }
 
     public JournalEntry {
+        if (reference != null && (reference.isBlank() || reference.length() > MAX_REFERENCE_LENGTH)) {
+            throw new IllegalArgumentException("Reference must be 1 to " + MAX_REFERENCE_LENGTH + " characters");
+        }
+
         Objects.requireNonNull(id, "id must not be null");
         Objects.requireNonNull(postings, "postings must not be null");
         postings = List.copyOf(postings);
@@ -39,11 +49,11 @@ public record JournalEntry(String id, String description, List<Posting> postings
         return postings.getFirst().amount().currency();
     }
 
-    public Money totalDebits(){
+    public Money totalDebits() {
         return sum(postings, Direction.DEBIT);
     }
 
-    public Money totalCredits(){
+    public Money totalCredits() {
         return sum(postings, Direction.CREDIT);
     }
 
@@ -54,7 +64,7 @@ public record JournalEntry(String id, String description, List<Posting> postings
 
     private static Money sum(List<Posting> postings, Direction direction) {
         Currency currency = postings.getFirst().amount().currency();
-        return postings.stream().filter(posting -> posting.direction() == direction).map(Posting::amount).reduce(Money.zero(currency),Money::plus);
+        return postings.stream().filter(posting -> posting.direction() == direction).map(Posting::amount).reduce(Money.zero(currency), Money::plus);
     }
 
     public List<String> accountIds() {

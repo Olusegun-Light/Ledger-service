@@ -79,12 +79,17 @@ public class AccountController {
             @Valid @RequestBody DepositRequest request) {
         if (idempotencyKey == null) {
             return ResponseEntity.status(HttpStatus.CREATED)
-                    .body(BalanceResponse.of(accountId, accountService.deposit(accountId, request.amount())));
+                    .body(BalanceResponse.of(accountId,
+                            accountService.deposit(accountId, request.amount(), request.reference())));
         }
         String fingerprint = String.join("|", "deposit", accountId, request.amount());
+        if (request.reference() != null) {
+            fingerprint += "|" + request.reference();
+        }
         IdempotentResult<BalanceResponse> result = idempotency.execute(idempotencyKey, fingerprint,
                 BalanceResponse.class,
-                () -> BalanceResponse.of(accountId, accountService.deposit(accountId, request.amount())));
+                () -> BalanceResponse.of(accountId,
+                        accountService.deposit(accountId, request.amount(), request.reference())));
         return ResponseEntity.status(HttpStatus.CREATED)
                 .header("Idempotent-Replayed", String.valueOf(result.replayed()))
                 .body(result.body());
