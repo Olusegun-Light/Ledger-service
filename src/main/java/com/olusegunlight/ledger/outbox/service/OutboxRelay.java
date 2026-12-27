@@ -22,7 +22,8 @@ public class OutboxRelay {
     private final KafkaTemplate<String, String> kafka;
     private final OutboxProperties properties;
 
-    public OutboxRelay(OutboxMessageRepository messages, KafkaTemplate<String, String> kafka, OutboxProperties properties) {
+    public OutboxRelay(OutboxMessageRepository messages, KafkaTemplate<String, String> kafka,
+                       OutboxProperties properties) {
         this.messages = messages;
         this.kafka = kafka;
         this.properties = properties;
