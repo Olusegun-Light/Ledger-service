@@ -1,8 +1,10 @@
 # ledger-service
 
-A double-entry ledger for a Naira wallet system — Java 25, Spring Boot 4, PostgreSQL.
+A double-entry ledger for a Naira wallet system — Java 25, Spring Boot 4, PostgreSQL, Kafka.
 Project 1 of 4 in a mini fintech backend. It is the single source of truth for money:
-[wallet-service](https://github.com/Olusegun-Light/Wallet-Service) (Project 2) calls it for every wallet, balance, deposit and transfer.
+[wallet-service](https://github.com/Olusegun-Light/Wallet-Service) (Project 2) calls it for every wallet, balance, deposit and transfer,
+and every journal entry is published as an event that
+[reconciliation-service](https://github.com/Olusegun-Light/Reconciliation-Service) (Project 3) matches against bank statements.
 
 ## Run it
 
@@ -13,8 +15,11 @@ docker compose --profile app up -d --build
 open http://localhost:8080/swagger-ui.html
 ```
 
-Development: `docker compose up -d` (database only), then `./mvnw spring-boot:run`.
-Tests: `./mvnw test` (needs Docker — integration tests use Testcontainers).
+Development: `docker compose up -d` (Postgres on 5434, Kafka on 9092), then `./mvnw spring-boot:run`.
+Tests: `./mvnw test` (needs Docker — integration tests use Testcontainers for Postgres and Kafka).
+
+reconciliation-service joins this project's Docker network (`ledger-service_default`) to read Kafka
+at `kafka:29092`, so start this stack first.
 
 ## Architecture
 
@@ -27,8 +32,12 @@ flowchart LR
         Services --> Domain["Domain: Money, JournalEntry, EntryFactory"]
         Services --> Port["Ledger / BalanceHistory ports"]
         Port --> PostgresLedger
+        PostgresLedger --> Outbox[(ledger_outbox)]
+        Relay[Outbox relay, every second] --> Outbox
     end
     PostgresLedger --> DB[(PostgreSQL)]
+    Relay -->|key: entry id| Kafka[(Kafka topic ledger.entry-posted, 3 partitions)]
+    Kafka --> Recon[reconciliation-service]
 ```
 
 The domain (`domain/`) is plain Java with no Spring imports. Persistence implements the
@@ -41,7 +50,7 @@ The domain (`domain/`) is plain Java with no Spring imports. Persistence impleme
 | POST | `/api/v1/accounts` | open a wallet (201 + Location) |
 | GET | `/api/v1/accounts/{id}` | account details |
 | GET | `/api/v1/accounts/{id}/balance?asOf=` | current or historical balance |
-| POST | `/api/v1/accounts/{id}/deposits` | deposit — optional `Idempotency-Key` |
+| POST | `/api/v1/accounts/{id}/deposits` | deposit with an optional payment `reference` — optional `Idempotency-Key` |
 | GET | `/api/v1/accounts/{id}/statement` | every entry touching the account |
 | POST | `/api/v1/transactions/transfers` | transfer with ₦25 fee — requires `Idempotency-Key` |
 | POST | `/api/v1/transactions/{entryId}/reversals` | reverse an entry |
@@ -62,6 +71,33 @@ then calls the ledger over HTTP:
 
 Idempotency keys are 1–64 characters; anything longer is rejected with 400. wallet-service hashes
 its transfer keys to fit.
+
+## Events
+
+Every journal entry (deposits, transfers with their fee, reversals) is published to the Kafka topic
+`ledger.entry-posted`:
+
+```json
+{
+  "entryId": "e26abee1-...",
+  "reference": "FLW-1767441",
+  "description": "Deposit",
+  "postedAt": "2026-12-27T14:03:11Z",
+  "currency": "NGN",
+  "postings": [
+    { "accountId": "asset:bank-settlement", "direction": "DEBIT", "amountMinor": 250000 },
+    { "accountId": "wallet:ada", "direction": "CREDIT", "amountMinor": 250000 }
+  ]
+}
+```
+
+- **Transactional outbox.** The event row is written in the same database transaction as the entry,
+  so an entry is never posted without its event, and a rejected entry never produces one.
+- **Relay.** A scheduled job sends unsent rows in id order (`FOR UPDATE SKIP LOCKED`, so two instances
+  never send the same row) and marks them sent after Kafka acknowledges (`acks=all`).
+- **Keyed by entry id**, with the event type in a header. Delivery is at-least-once: a crash between
+  sending and marking can resend a row, so consumers must be idempotent (reconciliation-service is).
+- Amounts are plain `long` kobo and enum values are strings, so consumers need none of the ledger's classes.
 
 ## Design decisions
 
@@ -94,13 +130,18 @@ they fail without it.
 | Wrong currency | Naira posted into a dollar wallet | Currency checked against the account on posting | `PostgresLedgerTest.nairaCannotBePostedIntoADollarWallet` |
 | Transfer above the limit | One request drains a wallet past policy | Limit from validated `@ConfigurationProperties`; rejected before the ledger is touched | `TransactionServiceTest.aTransferAboveTheLimitNeverReachesTheLedger`, `ErrorResponsesTest.transferAboveTheLimitIs422WithTheLimit` |
 | Lost update on account data | A stale copy overwrites a newer change | Optimistic locking with `@Version` | `LedgerRepositoriesTest.aStaleCopyCannotOverwriteANewerChange` |
+| Ledger event lost | Entry committed but Kafka down, or the app crashes before publishing | Transactional outbox: the event row commits with the entry; the relay retries until Kafka acknowledges | `LedgerEventOutboxTest.postingADepositRecordsOneEventWithTheReference`, `OutboxRelayTest.pendingEventsArePublishedKeyedByEntryAndMarkedAsSent` |
+| Event for an entry that never happened | A rejected posting still emits an event | The outbox write rolls back with the entry | `LedgerEventOutboxTest.aRejectedEntryRecordsNothing` |
+| Event written outside the entry's transaction | Code calls the outbox on its own and breaks the "both or neither" rule | Outbox requires an existing transaction (`Propagation.MANDATORY`) | `LedgerEventOutboxGuardTest.recordingOutsideATransactionIsRefused` |
+| Events sent again and again | Every relay round re-sends old rows | Rows are marked sent after acknowledgement and skipped afterwards | `OutboxRelayTest.publishedEventsAreNotSentAgain` |
+| Topic misconfigured | A typo gives the topic one partition, so only one consumer can read | Topic declared with 3 partitions and checked against the broker | `OutboxRelayTest.theTopicIsCreatedWithThreePartitions` |
 | Internal details leaked | A 500 exposes SQL or stack traces to the caller | Generic 500 ProblemDetail; details only in logs, tied by `requestId` | `AccountControllerTest.anUnexpectedFailureIsAGeneric500` |
 
 ## Testing
 
-103 tests: domain unit tests, Mockito service tests, `@WebMvcTest` slices, and
-integration tests on real PostgreSQL via Testcontainers — including concurrency tests
-(overdraft race, idempotent retries, 1,000 concurrent transfers on virtual threads).
+111 tests: domain unit tests, Mockito service tests, `@WebMvcTest` slices, and
+integration tests on real PostgreSQL and Kafka via Testcontainers — including concurrency tests
+(overdraft race, idempotent retries, 1,000 concurrent transfers on virtual threads) and the outbox relay.
 
 ## What I'd improve next
 
@@ -109,9 +150,11 @@ integration tests on real PostgreSQL via Testcontainers — including concurrenc
   don't scan every posting.
 - Service-to-service authentication (mTLS or client-credentials JWT). Today the ledger has no
   auth and relies on being reachable only by wallet-service (bound to 127.0.0.1 locally).
-- Publish ledger events through an outbox, as wallet-service does for its side effects.
+- Delete or archive outbox rows once they are published, so the table doesn't grow forever.
+- A schema registry (Avro or JSON Schema) so event changes are checked for compatibility before
+  they reach consumers.
 
 ## Tech
 
-Java 25 · Spring Boot 4.1 · Spring Data JPA / Hibernate · PostgreSQL 18 · Flyway ·
+Java 25 · Spring Boot 4.1 · Spring Data JPA / Hibernate · PostgreSQL 18 · Flyway · Spring Kafka (Apache Kafka 4.4, KRaft) ·
 springdoc-openapi · JUnit 5 · AssertJ · Mockito · Testcontainers · Docker
