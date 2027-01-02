@@ -103,8 +103,8 @@ public class AccountController {
             @RequestHeader("Idempotency-Key") String idempotencyKey,
             @Valid @RequestBody WithdrawalRequest request) {
         String fingerprint = String.join("|", "withdraw", accountId, request.amount(), request.reference());
-        IdempotentResult<EntryResponse> result = idempotency.execute(idempotencyKey, fingerprint, EntryResponse.class
-                , () -> EntryResponse.from(accountService.withdraw(accountId, request.amount(), request.reference())));
+        IdempotentResult<EntryResponse> result = idempotency.execute(idempotencyKey, fingerprint, EntryResponse.class,
+                () -> EntryResponse.from(accountService.withdraw(accountId, request.amount(), request.reference())));
         return ResponseEntity.status(HttpStatus.CREATED)
                 .header("Idempotent-Replayed", String.valueOf(result.replayed()))
                 .body(result.body());
