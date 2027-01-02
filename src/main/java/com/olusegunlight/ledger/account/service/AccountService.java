@@ -10,6 +10,7 @@ import com.olusegunlight.ledger.domain.Ledger;
 import com.olusegunlight.ledger.domain.LedgerAccount;
 import com.olusegunlight.ledger.domain.LedgerCommand.Deposit;
 import com.olusegunlight.ledger.domain.LedgerCommand.Withdrawal;
+import com.olusegunlight.ledger.domain.NotAWalletException;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -59,6 +60,9 @@ public class AccountService {
     }
 
     public JournalEntry withdraw(String walletId, String amount, String reference) {
+        if (ledger.getAccount(walletId).type() != AccountType.LIABILITY) {
+            throw new NotAWalletException(walletId);
+        }
         Money money = Money.fromMajor(amount, properties.currency());
         JournalEntry entry = entryFactory.toEntry(new Withdrawal(walletId, money, reference));
         ledger.post(entry);

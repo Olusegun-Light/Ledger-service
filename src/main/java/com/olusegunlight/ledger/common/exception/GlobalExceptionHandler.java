@@ -53,6 +53,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(HttpStatus.CONFLICT, "Duplicate journal entry", ex.getMessage(), "DUPLICATE_ENTRY");
     }
 
+    @ExceptionHandler(NotAWalletException.class)
+    ProblemDetail handleNotAWallet(NotAWalletException ex) {
+        return problem(HttpStatus.UNPROCESSABLE_CONTENT, "Not a wallet", ex.getMessage(), "NOT_A_WALLET");
+    }
+
     @ExceptionHandler(InsufficientFundsException.class)
     ProblemDetail handleInsufficientFunds(InsufficientFundsException ex) {
         return problem(HttpStatus.UNPROCESSABLE_CONTENT, "Insufficient funds", ex.getMessage(), "INSUFFICIENT_FUNDS");

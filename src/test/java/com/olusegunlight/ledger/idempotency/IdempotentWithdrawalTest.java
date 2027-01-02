@@ -90,6 +90,15 @@ class IdempotentWithdrawalTest {
         assertBalance("wallet:wd-back", "5000.00");
     }
 
+    @Test
+    void onlyAWalletCanBeWithdrawnFrom() {
+        assertThat(withdraw("payout:p5", "income:fees", "1.00"))
+                .hasStatus(HttpStatus.UNPROCESSABLE_CONTENT)
+                .bodyJson().extractingPath("$.code").isEqualTo("NOT_A_WALLET");
+        assertThat(withdraw("payout:p6", "wallet:nobody", "1.00"))
+                .hasStatus(HttpStatus.NOT_FOUND);
+    }
+
     private MvcTestResult withdraw(String key, String accountId, String amount) {
         return mvc.post().uri("/api/v1/accounts/{id}/withdrawals", accountId)
                 .header("Idempotency-Key", key)
