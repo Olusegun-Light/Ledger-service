@@ -9,7 +9,11 @@ public sealed interface LedgerCommand {
             this(walletId, amount, null);
         }
     }
-    record Withdrawal(String walletId, Money amount) implements LedgerCommand {}
+    record Withdrawal(String walletId, Money amount, String reference) implements LedgerCommand {
+        public Withdrawal(String walletId, Money amount) {
+            this(walletId, amount, null);
+        }
+    }
 
     record Transfer(String fromWalletId, String toWalletId, Money amount, Money fee) implements LedgerCommand {}
 

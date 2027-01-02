@@ -2,8 +2,14 @@ package com.olusegunlight.ledger.account.service;
 
 import com.olusegunlight.ledger.common.Money;
 import com.olusegunlight.ledger.config.LedgerProperties;
-import com.olusegunlight.ledger.domain.*;
+import com.olusegunlight.ledger.domain.AccountType;
+import com.olusegunlight.ledger.domain.BalanceHistory;
+import com.olusegunlight.ledger.domain.EntryFactory;
+import com.olusegunlight.ledger.domain.JournalEntry;
+import com.olusegunlight.ledger.domain.Ledger;
+import com.olusegunlight.ledger.domain.LedgerAccount;
 import com.olusegunlight.ledger.domain.LedgerCommand.Deposit;
+import com.olusegunlight.ledger.domain.LedgerCommand.Withdrawal;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -50,6 +56,13 @@ public class AccountService {
         Money money = Money.fromMajor(amount, properties.currency());
         ledger.post(entryFactory.toEntry(new Deposit(walletId, money, reference)));
         return ledger.balanceOf(walletId);
+    }
+
+    public JournalEntry withdraw(String walletId, String amount, String reference) {
+        Money money = Money.fromMajor(amount, properties.currency());
+        JournalEntry entry = entryFactory.toEntry(new Withdrawal(walletId, money, reference));
+        ledger.post(entry);
+        return entry;
     }
 
     public List<JournalEntry> statement(String accountId) {

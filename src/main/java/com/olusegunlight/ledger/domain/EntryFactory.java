@@ -23,9 +23,11 @@ public class EntryFactory {
                     Posting.debit(SETTLEMENT_ACCOUNT, amount),
                     Posting.credit(walletId, amount)), reference);
 
-            case Withdrawal(String walletId, Money amount) -> new JournalEntry(id, "Withdrawal", List.of(
+            case Withdrawal(String walletId, Money amount, String reference) -> new JournalEntry(id, "Withdrawal",
+                    List.of(
                     Posting.debit(walletId, amount),
-                    Posting.credit(SETTLEMENT_ACCOUNT, amount)));
+                    Posting.credit(SETTLEMENT_ACCOUNT, amount)),
+                    reference);
 
             case Transfer(String from, String to, Money amount, Money fee) when fee.isZero() ->
                     new JournalEntry(id, "Transfer", List.of(

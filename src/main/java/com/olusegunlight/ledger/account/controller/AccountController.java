@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+import com.olusegunlight.ledger.account.dto.WithdrawalRequest;
 
 import java.net.URI;
 import java.time.Instant;
@@ -90,6 +91,20 @@ public class AccountController {
                 BalanceResponse.class,
                 () -> BalanceResponse.of(accountId,
                         accountService.deposit(accountId, request.amount(), request.reference())));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .header("Idempotent-Replayed", String.valueOf(result.replayed()))
+                .body(result.body());
+    }
+
+    @PostMapping("/{accountId}/withdrawals")
+    @Operation(summary = "Withdraw money from a wallet to the bank (Idempotency-Key required)")
+    public ResponseEntity<EntryResponse> withdraw(
+            @PathVariable String accountId,
+            @RequestHeader("Idempotency-Key") String idempotencyKey,
+            @Valid @RequestBody WithdrawalRequest request) {
+        String fingerprint = String.join("|", "withdraw", accountId, request.amount(), request.reference());
+        IdempotentResult<EntryResponse> result = idempotency.execute(idempotencyKey, fingerprint, EntryResponse.class
+                , () -> EntryResponse.from(accountService.withdraw(accountId, request.amount(), request.reference())));
         return ResponseEntity.status(HttpStatus.CREATED)
                 .header("Idempotent-Replayed", String.valueOf(result.replayed()))
                 .body(result.body());

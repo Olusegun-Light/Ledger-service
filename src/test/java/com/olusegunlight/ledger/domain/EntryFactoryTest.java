@@ -37,6 +37,14 @@ class EntryFactoryTest {
     }
 
     @Test
+    void aWithdrawalCarriesItsReference() {
+        JournalEntry entry = factory.toEntry(new Withdrawal("wallet:light", naira(1_000_00L), "SESSION-1"));
+
+        assertThat(entry.reference()).isEqualTo("SESSION-1");
+        assertThat(entry.description()).isEqualTo("Withdrawal");
+    }
+
+    @Test
     void transferWithFeeHasThreePostings() {
         JournalEntry entry = factory.toEntry(
                 new Transfer("wallet:light", "wallet:ada", naira(10_000_00L), naira(25_00L)));
